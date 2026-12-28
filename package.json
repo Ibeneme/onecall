@@ -1,0 +1,82 @@
+{
+  "name": "onecall-kit",
+  "version": "0.2.0",
+  "description": "Voice calls and chat for React, React Native and Expo apps with a Node.js server. Built on Socket.IO and WebRTC.",
+  "type": "module",
+  "license": "MIT",
+  "repository": "github:Ibeneme/onecall",
+  "engines": {
+    "node": ">=20.6"
+  },
+  "bin": {
+    "onecall": "bin/onecall.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./src/client.d.ts",
+      "default": "./src/client.js"
+    },
+    "./react": {
+      "types": "./src/react.d.ts",
+      "default": "./src/react.js"
+    },
+    "./server": {
+      "types": "./src/server.d.ts",
+      "default": "./src/server.js"
+    },
+    "./react-native": {
+      "types": "./src/react-native.d.ts",
+      "default": "./src/react-native.js"
+    }
+  },
+  "files": [
+    "src",
+    "bin",
+    "templates",
+    "PROTOCOL.md"
+  ],
+  "scripts": {
+    "test": "node --test test/unit.test.js",
+    "test:e2e": "node --test test/e2e.test.js",
+    "demo": "vite demo",
+    "types": "tsc --noEmit --strict --module nodenext --target es2022 --types node test/types.ts",
+    "build": "node scripts/build-webview.js"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native-webview": ">=13"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright-core": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    },
+    "react-native-webview": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "socket.io": "^4.8.4",
+    "socket.io-client": "^4.8.4"
+  },
+  "keywords": [
+    "webrtc",
+    "socket.io",
+    "voice",
+    "call",
+    "chat",
+    "react",
+    "react-native",
+    "expo"
+  ]
+}
