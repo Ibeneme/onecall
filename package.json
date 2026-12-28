@@ -1,7 +1,7 @@
 {
   "name": "onecall-kit",
-  "version": "0.3.1",
-  "description": "Voice calls, video calls and chat for React, React Native and Expo apps with a Node.js server. Built on Socket.IO and WebRTC.",
+  "version": "0.3.2",
+  "description": "Add voice calls, video calls and chat to React, React Native, Expo Go and Node.js apps. Typing, read receipts, online status and ringing included. No media server or API key.",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -76,15 +76,45 @@
   "keywords": [
     "webrtc",
     "socket.io",
+    "voice-call",
+    "video-call",
+    "audio-call",
+    "calling",
+    "voip",
     "voice",
-    "call",
+    "video",
     "chat",
+    "messaging",
+    "real-time",
+    "realtime",
+    "signaling",
+    "signalling",
+    "peer-to-peer",
+    "p2p",
+    "one-to-one",
     "react",
+    "react-hooks",
     "react-native",
     "expo",
-    "video"
+    "expo-go",
+    "nodejs",
+    "express",
+    "typing-indicator",
+    "read-receipts",
+    "online-presence",
+    "unread-count",
+    "ringtone",
+    "turn",
+    "coturn",
+    "self-hosted",
+    "typescript",
+    "tailwindcss",
+    "nativewind",
+    "in-app-calling"
   ],
   "homepage": "https://github.com/Ibeneme/onecall#readme",
-  "bugs": "https://github.com/Ibeneme/onecall/issues",
+  "bugs": {
+    "url": "https://github.com/Ibeneme/onecall/issues"
+  },
   "author": "Ibeneme"
 }
