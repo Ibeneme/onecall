@@ -1,12 +1,13 @@
 # Guides
 
-New here? Start with [Try it in five minutes](../README.md#try-it-in-five-minutes), then read the guide for your app.
+New here? Start with the [installation guide](installation.md), then read the guide for your app.
 
-1. [Web](web.md): React and plain JavaScript
-2. [React Native and Expo](react-native.md): phones, including Expo Go
-3. [Server](server.md): sign-in, saving messages, and who can call whom
-4. [Going live](production.md): what to do before real people use it
-5. [Problems and fixes](troubleshooting.md)
+1. [Installation](installation.md): every way to install, check, update and remove onecall
+2. [Web](web.md): React and plain JavaScript
+3. [React Native and Expo](react-native.md): phones, including Expo Go
+4. [Server](server.md): sign-in, saving messages, and who can call whom
+5. [Going live](production.md): what to do before real people use it
+6. [Problems and fixes](troubleshooting.md)
 
 ## Words you will meet
 

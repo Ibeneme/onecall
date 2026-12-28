@@ -40,10 +40,10 @@ Checks your Node.js version, the installation, microphone and camera permissions
 
 `makePlan(dir)` works out every change and returns it as data. `writeFiles` carries it out. Keeping them apart is what lets the tool show you the plan first, and lets the tests check it.
 
-To try the commands with your local copy instead of GitHub's:
+To try the commands with your local copy instead of npm's:
 
 ```bash
 npm pack
-export ONECALL_PACKAGE="$PWD/onecall-kit-0.2.0.tgz"
+export ONECALL_PACKAGE="$PWD/onecall-kit-0.3.2.tgz"
 node bin/onecall.js new web my-test
 ```

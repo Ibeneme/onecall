@@ -14,7 +14,7 @@ It is built on [Socket.IO](https://socket.io) and [WebRTC](https://webrtc.org). 
 npm install onecall-kit
 ```
 
-New here? Skip the install and [try it in five minutes](#try-it-in-five-minutes) with ready-made apps.
+New here? Skip the install and [try it in five minutes](#try-it-in-five-minutes) with ready-made apps. For every step explained, read the [installation guide](docs/installation.md).
 
 ## What you get
 
@@ -325,6 +325,7 @@ The rest, with fixes, are in [Problems and fixes](docs/troubleshooting.md).
 
 | Guide | Read it when |
 |---|---|
+| [Installation](docs/installation.md) | You want every step explained, or an installation failed |
 | [Web](docs/web.md) | You are building a React or plain JavaScript app |
 | [React Native and Expo](docs/react-native.md) | You are building a phone app |
 | [Server](docs/server.md) | You want real sign-in, a database, or to limit who can call whom |
