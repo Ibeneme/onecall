@@ -5,7 +5,7 @@ import type { EndReason, Message } from './client.js';
 
 export interface IceServer { urls: string | string[]; username?: string; credential?: string }
 export interface CallRecord {
-  id: string; from: string; to: string; startedAt: number; answeredAt: number | null; endedAt: number; reason: EndReason;
+  id: string; from: string; to: string; video: boolean; startedAt: number; answeredAt: number | null; endedAt: number; reason: EndReason;
 }
 export interface OneCallServerOptions {
   server: HttpServer | HttpsServer;
@@ -15,6 +15,8 @@ export interface OneCallServerOptions {
   saveMessage(message: Message): unknown;
   /** Messages between two users sent before `before`, oldest first. */
   loadMessages?(query: { user: string; with: string; before: number }): Message[] | Promise<Message[]>;
+  /** Unread messages for a user, counted by sender, such as { ben: 2 }. */
+  loadUnread?(user: string): Record<string, number> | Promise<Record<string, number>>;
   saveRead?(read: { reader: string; from: string; at: number }): unknown;
   saveCall?(call: CallRecord): unknown;
   /** Return false to stop `from` calling or messaging `to`. Everyone is allowed by default. */

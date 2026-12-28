@@ -4,7 +4,7 @@ The [commands](../bin/README.md) copy these files. Once copied, they are yours: 
 
 | File | Copied by | What it is |
 |---|---|---|
-| `OneCallScreen.jsx` | `init` and `new web` | A calling and chat screen for the web |
+| `OneCallScreen.jsx` | `init` and `new web` | A voice, video and chat screen for the web |
 | `OneCallScreen.native.jsx` | `init` and `new expo` | The same screen for phones. It is saved as `OneCallScreen.jsx` |
 | `onecall-server.mjs` | `init` and `new server` | A small server, with `TODO` where your own code goes |
 | `onecall.env.example` | `init` and `new server` | The server's settings |

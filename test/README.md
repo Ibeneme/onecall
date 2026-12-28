@@ -17,13 +17,18 @@ It starts a real server and connects small test clients. Among other things, it 
 - only one of two devices can answer
 - a call survives a short drop, and ends after a long one
 - messages keep their order, and are saved once even if sent twice
+- typing, unread counts and online status reach only the right people
 - `init` never overwrites a file
 
 ## e2e.test.js
 
-"End to end" means it uses the [demo](../demo/README.md) like a person would, by clicking its buttons. Chrome provides a pretend microphone. It checks that:
+"End to end" means it uses the [demo](../demo/README.md) like a person would, by clicking its buttons. Chrome provides a pretend microphone and camera. It checks that:
 
-- audio really arrives, by counting packets
+- sound really arrives, by counting packets
+- video plays on both sides, and turning a camera off really stops it
+- both people hear ringing
+- typing, read and unread labels appear
+- the page that phones use for calls works
 - a call survives losing the server connection
 - after every call, no microphone or connection is left open
 - memory does not keep growing

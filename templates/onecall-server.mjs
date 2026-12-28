@@ -6,6 +6,7 @@ const server = createServer((req, res) => res.writeHead(404).end());
 
 // TODO: replace these lists with your database. They are empty again after every restart.
 const messages = new Map();
+const reads = new Map(); // [reader, from] -> time
 const calls = [];
 
 createOneCall({
@@ -21,6 +22,15 @@ createOneCall({
   loadMessages: async ({ user, with: peer, before }) => [...messages.values()]
     .filter((m) => m.at < before && ((m.from === user && m.to === peer) || (m.from === peer && m.to === user)))
     .slice(-50),
+  saveRead: async ({ reader, from, at }) => { reads.set(JSON.stringify([reader, from]), at); },
+  loadUnread: async (user) => {
+    const counts = {};
+    for (const m of messages.values()) {
+      const readAt = reads.get(JSON.stringify([user, m.from])) ?? 0;
+      if (m.to === user && m.at > readAt) counts[m.from] = (counts[m.from] ?? 0) + 1;
+    }
+    return counts;
+  },
   saveCall: async (call) => { calls.push(call); },
 });
 

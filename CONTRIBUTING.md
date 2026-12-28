@@ -11,7 +11,7 @@ Read [`src/README.md`](src/README.md) first. It follows one call through the cod
 
 Before you open a pull request:
 
-1. If you changed `src/audio.js`, run `npm run build`.
+1. If you changed `src/media.js`, run `npm run build`.
 2. Run `npm test`, `npm run types` and `npm run test:e2e`.
 3. Add a test for new behaviour, and update the guide it affects.
 

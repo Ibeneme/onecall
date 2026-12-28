@@ -1,6 +1,6 @@
 # Server guide
 
-The server does four jobs: it checks who people are, rings them, passes on call setup details, and hands messages to your database. Audio never goes through it.
+The server does four jobs: it checks who people are, rings them, passes on call setup details, and hands messages to your database. Sound and video never go through it.
 
 ## The smallest server
 
@@ -78,6 +78,37 @@ loadMessages: async ({ user, with: peer, before }) => {
 
 A message is only delivered after `saveMessage` finishes, so nothing is shown and then lost.
 
+### Unread counts
+
+To count unread messages, remember when each person last read their messages from each other person:
+
+```sql
+create table reads (
+  reader text, sender text, at bigint not null,
+  primary key (reader, sender)
+);
+```
+
+```js
+saveRead: ({ reader, from, at }) => pool.query(
+  `insert into reads values ($1, $2, $3)
+   on conflict (reader, sender) do update set at = greatest(reads.at, excluded.at)`,
+  [reader, from, at],
+),
+
+loadUnread: async (user) => {
+  const { rows } = await pool.query(
+    `select m.sender, count(*)::int as count from messages m
+     left join reads r on r.reader = m.recipient and r.sender = m.sender
+     where m.recipient = $1 and m.at > coalesce(r.at, 0) group by m.sender`,
+    [user],
+  );
+  return Object.fromEntries(rows.map((row) => [row.sender, row.count]));
+},
+```
+
+Without these, unread counts still work, but they start from zero each time the app opens.
+
 ## Step 3: decide who can contact whom
 
 Without this, any signed-in user can call or message any other.
@@ -86,7 +117,7 @@ Without this, any signed-in user can call or message any other.
 canContact: async (from, to) => (await areFriends(from, to)) && !(await isBlocked(from, to)),
 ```
 
-It runs before every call, message and read receipt.
+It runs before every call, message, read receipt and typing signal. It also decides who can see whether someone is online: Ada sees Ben's status only if `canContact('ada', 'ben')` allows it.
 
 ## All the options
 
@@ -96,8 +127,9 @@ It runs before every call, message and read receipt.
 | `authenticate(token)` | required | Returns the user's id |
 | `saveMessage(message)` | required | Stores `{ id, from, to, text, at }` |
 | `loadMessages({ user, with, before })` | none | Returns saved messages, oldest first |
+| `loadUnread(user)` | none | Returns unread counts by sender, such as `{ ben: 2 }` |
 | `saveRead({ reader, from, at })` | none | Stores that `reader` has read messages from `from` |
-| `saveCall(call)` | none | Stores a finished call: `{ id, from, to, startedAt, answeredAt, endedAt, reason }`. `answeredAt` is `null` for missed calls |
+| `saveCall(call)` | none | Stores a finished call: `{ id, from, to, video, startedAt, answeredAt, endedAt, reason }`. `answeredAt` is `null` for missed calls |
 | `canContact(from, to)` | allows all | Return `false` to refuse |
 | `iceServers` | Google STUN | STUN and TURN servers. See [Going live](production.md) |
 | `path` | `/onecall` | Address path. The app must use the same one |

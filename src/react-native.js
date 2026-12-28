@@ -4,7 +4,11 @@ import { createClient } from './core.js';
 import { useClient } from './hook.js';
 import html from './webview.generated.js';
 
-// Expo Go has no native WebRTC module, but its WebView supports WebRTC. So audio runs in a hidden WebView.
+// Expo Go has no native WebRTC module, but its WebView supports WebRTC. So sound and video run in a WebView,
+// which stays hidden until there is a picture to show.
+// Errors cross the bridge as plain objects.
+const toError = (data) => Object.assign(new Error(data.message), data);
+
 function createBridge() {
   const calls = new Map();
   let queue = []; // commands sent before the page has loaded
@@ -18,16 +22,22 @@ function createBridge() {
 
   const bridge = {
     view: null,
-    open({ send, onConnected, onReconnecting, onClosed, ...options }) {
+    open({ send, onConnected, onReconnecting, onClosed, onCamera, onPeerCamera, onLocalStream, onRemoteStream, ...options }) {
       const id = nextId++;
-      calls.set(id, { send, onConnected, onReconnecting, onClosed });
+      calls.set(id, { send, onConnected, onReconnecting, onClosed, onCamera, onPeerCamera }); // the page keeps the streams
       run('open', id, options);
       return {
         setMuted: (muted) => run('call', id, 'setMuted', muted),
+        setCamera: async (on) => run('call', id, 'setCamera', on),
         signal: (data) => run('call', id, 'signal', data),
         restart: () => run('call', id, 'restart'),
         close: () => { calls.delete(id); run('close', id); },
       };
+    },
+    ring(incoming) {
+      const id = nextId++;
+      run('ring', id, incoming);
+      return () => run('stopRing', id);
     },
     onMessage({ nativeEvent }) {
       const { id, event, data } = JSON.parse(nativeEvent.data);
@@ -36,31 +46,36 @@ function createBridge() {
         queue = null;
         waiting.forEach(inject);
       } else {
-        // Errors cross the bridge as plain objects.
-        calls.get(id)?.[event](event === 'onClosed' ? Object.assign(new Error(data.message), data) : data);
+        calls.get(id)?.[event](event === 'onClosed' ? toError(data) : data?.error ? { ...data, error: toError(data.error) } : data);
         if (event === 'onClosed') calls.delete(id);
       }
     },
-    // The system can kill a WebView to free memory, which ends the audio.
+    // The system can kill a WebView to free memory, which ends the call.
     crashed() {
       queue = [];
       for (const [id, call] of calls) {
         calls.delete(id);
-        call.onClosed(new Error('The audio process stopped.'));
+        call.onClosed(new Error('The call process stopped.'));
       }
     },
   };
   return bridge;
 }
 
-/** Like the React hook, plus `audio`: render it once, and keep it mounted, or calls are silent. */
+const hidden = { position: 'absolute', width: 1, height: 1, opacity: 0 };
+const shown = { flex: 1, minHeight: 240, borderRadius: 12, overflow: 'hidden' };
+
+/** Like the React hook, plus `media`: render it once, and keep it mounted. It plays the sound and shows the video. */
 export function useOneCall(options) {
   const [{ bridge, OneCall }] = useState(() => {
     const created = createBridge();
     return { bridge: created, OneCall: createClient(created) };
   });
   const [restarts, setRestarts] = useState(0);
-  const audio = useMemo(() => {
+  const onecall = useClient(OneCall, options);
+  const { call } = onecall;
+  const hasPicture = Boolean(call && (call.camera || call.peerCamera));
+  const media = useMemo(() => {
     const restart = () => { bridge.crashed(); setRestarts((n) => n + 1); };
     return createElement(WebView, {
       key: restarts,
@@ -73,10 +88,11 @@ export function useOneCall(options) {
       mediaPlaybackRequiresUserAction: false,
       mediaCapturePermissionGrantType: 'grant',
       allowsInlineMediaPlayback: true,
-      accessibilityElementsHidden: true,
-      importantForAccessibility: 'no-hide-descendants',
-      containerStyle: { position: 'absolute', width: 1, height: 1, opacity: 0 },
+      scrollEnabled: false,
+      accessibilityElementsHidden: !hasPicture,
+      importantForAccessibility: hasPicture ? 'auto' : 'no-hide-descendants',
+      containerStyle: hasPicture ? shown : hidden,
     });
-  }, [bridge, restarts]);
-  return { ...useClient(OneCall, options), audio };
+  }, [bridge, restarts, hasPicture]);
+  return { ...onecall, media };
 }

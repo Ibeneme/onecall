@@ -34,7 +34,7 @@ npx github:Ibeneme/onecall doctor
 npx github:Ibeneme/onecall doctor https://api.example.com
 ```
 
-Checks your Node.js version, the installation, microphone permissions, and whether the server answers. It changes nothing.
+Checks your Node.js version, the installation, microphone and camera permissions, and whether the server answers. It changes nothing.
 
 ## For contributors
 

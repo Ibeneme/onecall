@@ -5,6 +5,7 @@ class OneCallError extends Error {}
 const fail = (code) => { throw new OneCallError(code); };
 const isId = (v) => typeof v === 'string' && v.length > 0 && v.length <= 200;
 const room = (user) => `user:${user}`;
+const watchers = (user) => `watch:${user}`;
 
 /** iceServers for a coturn server that uses `use-auth-secret`. Each user gets a password that expires. */
 export const coturn = ({ urls, secret, hours = 12 }) => (userId) => {
@@ -18,8 +19,9 @@ export function createOneCall({
   authenticate, // async (token) => userId, or a falsy value to refuse
   saveMessage, // async ({ id, from, to, text, at }) => void
   loadMessages, // async ({ user, with, before }) => messages, oldest first
+  loadUnread, // async (user) => ({ [from]: count }), unread messages for a user
   saveRead, // async ({ reader, from, at }) => void
-  saveCall, // async ({ id, from, to, startedAt, answeredAt, endedAt, reason }) => void
+  saveCall, // async ({ id, from, to, video, startedAt, answeredAt, endedAt, reason }) => void
   canContact = () => true, // async (from, to) => false to refuse a call or message
   iceServers = [{ urls: 'stun:stun.l.google.com:19302' }], // a list, or async (userId) => list
   path = '/onecall',
@@ -45,6 +47,7 @@ export function createOneCall({
   const recent = new Map(); // message id -> { saved, at }, so a retried message is saved once
 
   const online = (user) => io.of('/').adapter.rooms.has(room(user));
+  const announce = (user, isOnline) => io.to(watchers(user)).emit('presence', { user, online: isOnline });
   const other = (call, user) => (call.from === user ? call.to : call.from);
   const isIn = (call, user) => call && (call.from === user || call.to === user);
 
@@ -63,12 +66,12 @@ export function createOneCall({
       busy.delete(user);
       io.to(room(user)).emit('ended', { callId: call.id, reason });
     }
-    const { id, from, to, startedAt, answeredAt } = call;
-    Promise.resolve({ id, from, to, startedAt, answeredAt, endedAt: Date.now(), reason })
+    const { id, from, to, video, startedAt, answeredAt } = call;
+    Promise.resolve({ id, from, to, video, startedAt, answeredAt, endedAt: Date.now(), reason })
       .then(saveCall).catch((error) => console.error('onecall: saveCall failed:', error));
   }
 
-  async function openAudio(call, users) {
+  async function openCall(call, users) {
     try {
       const lists = await Promise.all(users.map((user) => (typeof iceServers === 'function' ? iceServers(user) : iceServers)));
       if (!calls.has(call.id)) return;
@@ -86,7 +89,7 @@ export function createOneCall({
     clearTimeout(call.ringTimer);
     call.sockets.set(user, socket);
     socket.to(room(user)).emit('ended', { callId: call.id, reason: 'answered_elsewhere' });
-    return openAudio(call, [call.from, call.to]);
+    return openCall(call, [call.from, call.to]);
   }
 
   async function resume(socket, callId) {
@@ -97,11 +100,11 @@ export function createOneCall({
     // A callee only resumes a call it accepted, so a call still ringing here lost its accept message.
     if (!call.answeredAt && call.to === user) return accept(call, socket);
     call.sockets.set(user, socket);
-    if (call.answeredAt) await openAudio(call, [user]);
+    if (call.answeredAt) await openCall(call, [user]);
   }
 
   const actions = {
-    async call(socket, { to }) {
+    async call(socket, { to, video }) {
       const { user } = socket.data;
       if (!isId(to) || to === user) fail('invalid_user');
       limit('call', user, callsPerMinute);
@@ -110,11 +113,11 @@ export function createOneCall({
       if (busy.has(user)) fail('in_call');
       if (!online(to)) fail('offline');
       if (busy.has(to)) fail('busy');
-      const call = { id: randomUUID(), from: user, to, startedAt: Date.now(), answeredAt: null, sockets: new Map([[user, socket]]), grace: new Map() };
+      const call = { id: randomUUID(), from: user, to, video: video === true, startedAt: Date.now(), answeredAt: null, sockets: new Map([[user, socket]]), grace: new Map() };
       call.ringTimer = setTimeout(endCall, ringSeconds * 1000, call, 'no_answer');
       calls.set(call.id, call);
       busy.set(user, call).set(to, call);
-      io.to(room(to)).emit('incoming', { callId: call.id, from: user });
+      io.to(room(to)).emit('incoming', { callId: call.id, from: user, video: call.video });
       return { callId: call.id };
     },
     async accept(socket, { callId }) {
@@ -170,7 +173,32 @@ export function createOneCall({
       if (!(await canContact(user, from))) fail('not_allowed');
       const at = Date.now();
       await saveRead?.({ reader: user, from, at });
-      io.to(room(from)).emit('read', { by: user, at });
+      const read = { by: user, peer: from, at };
+      io.to(room(from)).emit('read', read);
+      io.to(room(user)).emit('read', read); // clears the count on all of the reader's devices
+    },
+    async unread(socket) {
+      const { user } = socket.data;
+      limit('unread', user, 60);
+      return { unread: (await loadUnread?.(user)) ?? {} };
+    },
+    async typing(socket, { to }) {
+      const { user } = socket.data;
+      if (!isId(to)) fail('invalid_user');
+      limit('typing', user, 60);
+      if (await canContact(user, to)) io.to(room(to)).emit('typing', { from: user });
+    },
+    async watch(socket, { users }) {
+      if (!Array.isArray(users) || users.length > 200 || !users.every(isId)) fail('invalid_user');
+      const { user } = socket.data;
+      limit('watch', user, 60);
+      const turn = socket.data.watchTurn = Symbol('watch');
+      const allowed = await Promise.all(users.map((id) => canContact(user, id)));
+      if (socket.data.watchTurn !== turn) return { online: {} }; // a newer list replaced this one
+      for (const name of socket.rooms) if (name.startsWith('watch:')) socket.leave(name);
+      const seen = users.filter((id, i) => allowed[i]);
+      for (const id of seen) socket.join(watchers(id));
+      return { online: Object.fromEntries(seen.map((id) => [id, online(id)])) };
     },
   };
 
@@ -187,11 +215,12 @@ export function createOneCall({
   io.on('connection', (socket) => {
     const { user } = socket.data;
     const { resume: callId } = socket.handshake.auth;
+    if (!online(user)) announce(user, true);
     socket.join(room(user));
     socket.emit('ready', { userId: user });
     if (callId) resume(socket, callId).catch((error) => console.error('onecall:', error));
     const ringing = busy.get(user);
-    if (ringing && !ringing.answeredAt && ringing.to === user) socket.emit('incoming', { callId: ringing.id, from: ringing.from });
+    if (ringing && !ringing.answeredAt && ringing.to === user) socket.emit('incoming', { callId: ringing.id, from: ringing.from, video: ringing.video });
 
     for (const [name, action] of Object.entries(actions)) {
       socket.on(name, async (data, reply) => {
@@ -205,6 +234,8 @@ export function createOneCall({
       });
     }
     socket.on('disconnect', () => {
+      // Wait a moment, so a quick reconnect does not flicker.
+      if (!online(user)) setTimeout(() => { if (!online(user)) announce(user, false); }, 3000).unref();
       const call = busy.get(user);
       if (call?.sockets.get(user) === socket) {
         call.grace.set(user, setTimeout(endCall, graceSeconds * 1000, call, 'connection_lost'));

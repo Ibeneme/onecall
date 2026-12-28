@@ -55,24 +55,64 @@ const onecall = useOneCall({ serverUrl, authToken });
 |---|---|
 | `status` | `connecting`, `online`, `reconnecting` or `offline` |
 | `userId` | Who the server says you are |
-| `call` | The current call, or `null`. Has `peer`, `incoming`, `state` and `muted` |
+| `call` | The current call, or `null`. Has `peer`, `incoming`, `state`, `muted`, and the [video fields](#video) |
 | `messages` | A list of `{ id, from, to, text, at }`, oldest first |
 | `reads` | When each user last read your messages, such as `{ ben: 1798425600000 }` |
+| `unread` | How many unread messages you have from each user, such as `{ ben: 2 }` |
+| `typing` | Who is typing to you right now, such as `{ ben: true }` |
+| `online` | Whether the users you watch are online, such as `{ ben: true, cy: false }` |
 | `error` | The last thing that went wrong, or `null`. Has `code` and `message` |
 
 | Call this | To |
 |---|---|
-| `startCall(userId)` | Call someone |
+| `startCall(userId)` | Call someone. For video: `startCall(userId, { video: true })` |
 | `accept()` | Answer |
 | `end()` | Hang up, reject or cancel |
 | `toggleMute()` | Turn your microphone off or on |
+| `toggleCamera()` | Turn your camera on or off, in any call |
 | `sendMessage(userId, text)` | Send a message |
 | `loadMessages(userId, { before })` | Load saved messages. `before` is optional |
-| `markRead(userId)` | Tell someone you have read their messages |
+| `markRead(userId)` | Tell someone you have read their messages, and clear their unread count |
+| `sendTyping(userId)` | Say you are typing. Call it on every key press; it limits itself |
+| `watchUsers([userId, ...])` | Choose whose online status to follow, up to 200 people. Each call replaces the list |
 
-Each one resolves to `true` if it worked. If not, it resolves to `false` and sets `error`.
+Each one, except `sendTyping`, resolves to `true` if it worked. If not, it resolves to `false` and sets `error`.
 
 Use the hook **once**, near the top of your app, and pass what you need down. Each use opens its own connection.
+
+### Video
+
+Any call can have video. `{ video: true }` only means your camera starts on. Either person can turn theirs on or off later with `toggleCamera()`, even in a call that began as voice.
+
+| `call` field | Meaning |
+|---|---|
+| `video` | It started as a video call |
+| `camera` | Your camera is on |
+| `peerCamera` | The other person's camera is on |
+| `localStream` | Your picture, or `null` |
+| `remoteStream` | Their picture. Show it only while `peerCamera` is true |
+
+A stream goes into a `<video>` element like this:
+
+```jsx
+function Video({ stream }) {
+  const element = useRef(null);
+  useEffect(() => { element.current.srcObject = stream; }, [stream]);
+  return <video ref={element} autoPlay muted playsInline />;
+}
+
+{call?.peerCamera && <Video stream={call.remoteStream} />}
+```
+
+Keep `muted`. The sound plays separately, so without it you would hear everything twice.
+
+If someone has no camera, or does not allow it, the call carries on with sound only.
+
+### Ringing sounds
+
+onecall plays a ringing sound for both people. To use your own, turn it off with `useOneCall({ serverUrl, authToken, ringtone: false })` and play yours while `call.state` is `ringing`.
+
+Browsers do not let a page make any sound until the user has clicked or typed on it. So a tab that was opened and never touched shows the call, but stays silent.
 
 ### Tokens that expire
 
@@ -97,15 +137,26 @@ client.on('incomingCall', (call) => {
   rejectButton.onclick = () => call.reject();
 });
 
+// For video: client.call('ben', { video: true })
 const call = await client.call('ben'); // resolves when Ben's phone starts ringing
 call.mute();
 call.unmute();
+await call.setCamera(true);
+call.on('change', () => showVideo(call.peerCamera && call.remoteStream));
+call.on('cameraError', (error) => console.log(error));
 await call.end();
 
 client.on('message', (message) => console.log(message.from, message.text));
 await client.sendMessage('ben', 'Hello');
 const history = await client.getMessages('ben');
 const older = await client.getMessages('ben', { before: history[0]?.at });
+
+await client.getUnread(); // { ben: 2 }
+await client.markRead('ben');
+client.sendTyping('ben');
+client.on('typing', ({ from }) => {}); // hide it again after about 4 seconds
+await client.watchUsers(['ben']); // { ben: true }
+client.on('presence', ({ user, online }) => {});
 
 await client.disconnect(); // ends any call and closes the connection
 ```
@@ -134,7 +185,7 @@ ringing -> connecting -> connected <-> reconnecting
 
 ## Good to know
 
-- Browsers only allow the microphone on `https://` pages, or on `localhost`.
+- Browsers only allow the microphone and camera on `https://` pages, or on `localhost`.
 - After being offline, call `loadMessages` to fetch what you missed. New messages are only pushed to connected users.
 - To retry a message safely, pass the same id each time: `sendMessage('ben', 'Hi', { clientId: 'abc123' })`. It is saved once. Ids can use letters, numbers, `-` and `_`.
 - TypeScript types are included.

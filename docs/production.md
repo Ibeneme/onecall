@@ -8,7 +8,7 @@ Write a real `authenticate` ([how](server.md#step-1-check-who-the-user-is)), the
 
 ## 2. Use HTTPS
 
-Browsers block the microphone on plain `http://` pages. Put your server behind HTTPS and use `serverUrl="https://..."`. If you use nginx, let connections stay open:
+Browsers block the microphone and camera on plain `http://` pages. Put your server behind HTTPS and use `serverUrl="https://..."`. If you use nginx, let connections stay open:
 
 ```nginx
 location /onecall/ {
@@ -22,7 +22,7 @@ location /onecall/ {
 
 ## 3. Add a TURN server
 
-Calls normally go directly between two people. Some mobile, office and hotel networks block that, and those calls fail with `audio_connection_failed`. A TURN server fixes it by relaying the audio.
+Calls normally go directly between two people. Some mobile, office and hotel networks block that, and those calls fail with `media_connection_failed`. A TURN server fixes it by relaying the call. Video uses far more data than voice, so check the relay's data limits and prices.
 
 You can rent one, or run the free [coturn](https://github.com/coturn/coturn). These are the main lines of `/etc/turnserver.conf`:
 
@@ -62,7 +62,7 @@ onecall keeps the list of active calls in memory. Two copies would not know abou
 
 ## Privacy: what to tell your users
 
-- Audio is encrypted between the two apps. A TURN relay cannot listen to it.
+- Sound and video are encrypted between the two apps. A TURN relay cannot listen to or watch them.
 - Someone who controls your server could interfere with how calls are set up, so do not promise end-to-end encryption.
 - Messages are encrypted on the way to your server, but your server and database can read them.
 - In a direct call, each person's app can see the other's IP address.

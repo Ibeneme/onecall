@@ -19,8 +19,9 @@ If your server is somewhere else, add its address: `doctor https://api.example.c
 | `in_call` | You are already in a call | Hang up first |
 | `not_allowed` | `canContact` said no | Check that function |
 | `rate_limited` | Too many calls or messages in a minute | Wait, or raise the limit |
-| `audio_connection_failed` | The two apps could not connect | Usually a strict network. [Add a TURN server](production.md#3-add-a-turn-server) |
+| `media_connection_failed` | The two apps could not connect | Usually a strict network. [Add a TURN server](production.md#3-add-a-turn-server) |
 | `microphone_lost` | The microphone was unplugged or taken by another app | Reconnect it and call again |
+| `insecure_page` | The page is not `https://` or `localhost` | Browsers only allow the microphone and camera there |
 | `connection_lost` | The internet dropped | It reconnects by itself |
 | `timeout` | The server took over 10 seconds | Check the server's log |
 | `not_supported` | You asked for history, but the server has no `loadMessages` | [Add it](server.md#step-2-save-messages) |
@@ -30,9 +31,13 @@ If your server is somewhere else, add its address: `doctor https://api.example.c
 
 **The microphone is blocked.** In a browser, click the icon beside the address and allow it. The page must be `https://` or `localhost`. On a phone, open Settings, find the app (or Expo Go) and allow the microphone.
 
+**I do not hear ringing in the browser.** Click anywhere on the page once. Browsers block sound until you do. On an iPhone, check the mute switch.
+
+**The other person cannot see me.** Check that your camera button is on, and that the browser or phone allows the camera. Only one app can use some cameras at a time.
+
 **I hear an echo.** Two tabs on one computer hear each other. Use headphones.
 
-**The call says connected, but there is no sound in my phone app.** Make sure your screen renders `{audio}`. Check the volume, and the mute switch on an iPhone.
+**The call says connected, but there is no sound in my phone app.** Make sure your screen renders `{media}`. Check the volume, and the mute switch on an iPhone.
 
 **It works on my Wi-Fi but not on mobile data.** You need a [TURN server](production.md#3-add-a-turn-server).
 

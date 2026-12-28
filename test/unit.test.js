@@ -178,6 +178,36 @@ test('messages are ordered, checked, limited and saved once', async (t) => {
   assert.equal((await send('four', '4')).error, 'rate_limited');
 });
 
+test('typing, unread counts and read receipts reach the right people', async (t) => {
+  const { join } = await setup(t, { loadUnread: (user) => ({ [`from-${user}`]: 2 }) });
+  const [a, b, b2, c] = await Promise.all([join('a'), join('b'), join('b'), join('c')]);
+  await a.ask('typing', { to: 'b' });
+  assert.deepEqual(await b.next('typing'), { from: 'a' });
+  assert.deepEqual((await b.ask('unread', {})).unread, { 'from-b': 2 });
+  await b.ask('read', { from: 'a' });
+  for (const device of [a, b2]) {
+    const { by, peer } = await device.next('read');
+    assert.deepEqual([by, peer], ['b', 'a']);
+  }
+  assert.equal(c.queue.filter((m) => m.event !== 'ready').length, 0);
+});
+
+test('presence follows watched users, and respects canContact', async (t) => {
+  const { join } = await setup(t, { canContact: (from, to) => to !== 'hidden' });
+  const [a, hidden] = await Promise.all([join('a'), join('hidden')]);
+  assert.deepEqual((await a.ask('watch', { users: ['b', 'hidden'] })).online, { b: false });
+  const b = await join('b');
+  assert.deepEqual(await a.next('presence'), { user: 'b', online: true });
+  b.socket.disconnect();
+  hidden.socket.disconnect();
+  assert.deepEqual(await a.next('presence'), { user: 'b', online: false });
+  await a.ask('watch', { users: [] });
+  await join('b');
+  await sleep(50);
+  assert.equal(a.queue.filter((m) => m.event === 'presence').length, 0);
+  assert.equal((await a.ask('watch', { users: 'b' })).error, 'invalid_user');
+});
+
 test('a message that failed to save can be sent again', async (t) => {
   let broken = true;
   t.mock.method(console, 'error', () => {});
@@ -197,7 +227,7 @@ test('coturn passwords expire and belong to one user', () => {
   assert.equal(server.credential.length, 28);
 });
 
-test('the WebView page matches audio.js', () => {
+test('the WebView page matches media.js', () => {
   assert.equal(readFileSync('src/webview.generated.js', 'utf8'), buildPage(), 'Run: npm run build');
 });
 
@@ -230,8 +260,8 @@ test('init adds microphone permissions once, and keeps existing settings', (t) =
   writeFiles(dir, makePlan(dir).files);
   const { expo } = JSON.parse(read('app.json'));
   assert.equal(expo.name, 'x');
-  assert.equal(expo.android.permissions.length, 3);
-  assert.ok(expo.ios.infoPlist.NSMicrophoneUsageDescription);
+  assert.equal(expo.android.permissions.length, 4);
+  assert.ok(expo.ios.infoPlist.NSMicrophoneUsageDescription && expo.ios.infoPlist.NSCameraUsageDescription);
   assert.equal(edits(), 0);
   assert.ok(existsSync(join(dir, 'tailwind.config.js')) && existsSync(join(dir, 'metro.config.js')));
   write('package.json', '{"dependencies":{"react":"1","react-native":"1","expo":"1","nativewind":"4"}}');
@@ -244,7 +274,7 @@ test('init adds microphone permissions once, and keeps existing settings', (t) =
   assert.equal(edits(), 2);
   writeFiles(dir, makePlan(dir).files);
   assert.match(read(manifest), /RECORD_AUDIO[^]*MODIFY_AUDIO_SETTINGS[^]*<application/);
-  assert.match(read('ios/App/Info.plist'), /<\/dict>\n\t<key>NSMicrophoneUsageDescription[^]*<\/dict>\n<\/plist>/);
+  assert.match(read('ios/App/Info.plist'), /<\/dict>\n\t<key>NSMicrophoneUsageDescription[^]*NSCameraUsageDescription[^]*<\/dict>\n<\/plist>/);
   assert.equal(edits(), 0);
 });
 
@@ -258,6 +288,9 @@ test('the server template starts, and refuses everyone without dev auth', async 
     const [a, b] = await Promise.all(['a', 'b'].map((token) => connect(url, { v: 1, token })));
     await a.ask('message', { to: 'b', text: 'hi', clientId: '1' });
     assert.equal((await b.ask('history', { with: 'a' })).messages[0].text, 'hi');
+    assert.deepEqual((await b.ask('unread', {})).unread, { a: 1 });
+    await b.ask('read', { from: 'a' });
+    assert.deepEqual((await b.ask('unread', {})).unread, {});
     a.socket.disconnect(); b.socket.disconnect();
   }));
 });

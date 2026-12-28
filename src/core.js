@@ -1,4 +1,4 @@
-// Signalling and call state. It knows nothing about audio, which each platform passes to createClient.
+// Signalling and call state. It knows nothing about sound or video, which each platform passes to createClient.
 import { io } from 'socket.io-client';
 
 class Emitter {
@@ -15,20 +15,30 @@ class Emitter {
 
 const codeError = (code) => Object.assign(new Error(`onecall: ${code}`), { code });
 
-/** Events: 'state' (ringing, connecting, connected, reconnecting, ended) and 'ended' ({ reason, error }). */
+/**
+ * Events: 'state' (ringing, connecting, connected, reconnecting, ended), 'ended' ({ reason, error }),
+ * 'change' (a camera or stream changed) and 'cameraError' (error).
+ */
 class Call extends Emitter {
   state = 'ringing';
   muted = false;
-  #client; #audio;
+  camera = false;
+  peerCamera = false;
+  localStream = null;
+  remoteStream = null;
+  #client; #media; #stopRing;
 
-  constructor(client, id, peer, incoming) {
+  constructor(client, id, peer, incoming, video) {
     super();
     this.#client = client;
-    Object.assign(this, { id, peer, incoming });
+    Object.assign(this, { id, peer, incoming, video });
+    this.#stopRing = client._ring(incoming);
   }
 
   #set(state) {
     if (this.state === state || this.state === 'ended') return;
+    this.#stopRing?.();
+    this.#stopRing = null;
     this.state = state;
     this._emit('state', state);
   }
@@ -58,20 +68,36 @@ class Call extends Emitter {
   unmute() { this.#setMuted(false); }
   #setMuted(muted) {
     this.muted = muted;
-    this.#audio?.setMuted(muted);
+    this.#media?.setMuted(muted);
+  }
+
+  /** Turns your camera on or off. Works in voice calls too. */
+  async setCamera(on) { await this.#media?.setCamera(on); }
+
+  #change(values) {
+    Object.assign(this, values);
+    this._emit('change');
   }
 
   _accepted({ iceServers }) {
     if (this.state === 'ended') return;
-    if (this.#audio) return this.#audio.restart(); // back after a drop: signals may have been missed
+    if (this.#media) return this.#media.restart(); // back after a drop: signals may have been missed
     this.#set('connecting');
-    this.#audio = this.#client._audio.open({
+    this.#media = this.#client._media.open({
       iceServers,
       caller: !this.incoming,
       muted: this.muted,
+      video: this.video,
       send: (data) => this.#client._signal(this.id, data),
       onConnected: () => this.#set('connected'),
       onReconnecting: () => { if (this.state === 'connected') this.#set('reconnecting'); },
+      onCamera: ({ on, error }) => {
+        this.#change({ camera: on });
+        if (error) this._emit('cameraError', error);
+      },
+      onPeerCamera: (on) => { if (on !== this.peerCamera) this.#change({ peerCamera: on }); },
+      onLocalStream: (stream) => this.#change({ localStream: stream }),
+      onRemoteStream: (stream) => this.#change({ remoteStream: stream }),
       onClosed: (error) => {
         this.#client._request('end', { callId: this.id }).catch(() => {});
         this._finish('error', error);
@@ -79,27 +105,31 @@ class Call extends Emitter {
     });
   }
 
-  _signal(data) { this.#audio?.signal(data); }
+  _signal(data) { this.#media?.signal(data); }
 
   _finish(reason, error) {
     if (this.state === 'ended') return;
     this.#client._calls.delete(this.id);
-    this.#audio?.close();
+    this.#media?.close();
     this.#set('ended');
     this._emit('ended', { reason, error });
     this._clear();
   }
 }
 
-/** Events: 'incomingCall' (call), 'message' (message), 'read' ({ by, at }), 'status' (online, reconnecting, offline). */
+/**
+ * Events: 'incomingCall' (call), 'message' (message), 'read' ({ by, peer, at }), 'typing' ({ from }),
+ * 'presence' ({ user, online }) and 'status' (online, reconnecting, offline).
+ */
 class OneCall extends Emitter {
   userId = null;
   _calls = new Map();
-  #socket;
+  #socket; #ringtone; #watched = []; #lastTyping = new Map();
 
-  constructor({ serverUrl, authToken, path = '/onecall' }, audio) {
+  constructor({ serverUrl, authToken, path = '/onecall', ringtone = true }, media) {
     super();
-    this._audio = audio;
+    this._media = media;
+    this.#ringtone = ringtone;
     const socket = this.#socket = io(serverUrl, {
       path,
       forceNew: true,
@@ -114,10 +144,13 @@ class OneCall extends Emitter {
         done({ v: 1, token, resume: call?.id });
       },
     });
-    socket.on('ready', ({ userId }) => { this.userId = userId; this._emit('status', 'online'); });
-    socket.on('incoming', ({ callId, from }) => {
+    socket.on('ready', ({ userId }) => { this.userId = userId;
+      this._emit('status', 'online');
+      if (this.#watched.length) this.watchUsers(this.#watched).catch(() => {}); // the server forgot us
+    });
+    socket.on('incoming', ({ callId, from, video }) => {
       if (this._calls.has(callId)) return;
-      const call = new Call(this, callId, from, true);
+      const call = new Call(this, callId, from, true, video);
       this._calls.set(callId, call);
       this._emit('incomingCall', call);
     });
@@ -125,7 +158,7 @@ class OneCall extends Emitter {
     socket.on('signal', ({ callId, data }) => this._calls.get(callId)?._signal(data));
     socket.on('ended', ({ callId, reason }) => this._calls.get(callId)?._finish(reason));
     socket.on('message', (message) => this._emit('message', message));
-    socket.on('read', (read) => this._emit('read', read));
+    for (const event of ['read', 'typing', 'presence']) socket.on(event, (data) => this._emit(event, data));
   }
 
   _start() {
@@ -159,6 +192,11 @@ class OneCall extends Emitter {
     if (!this.#socket.active) this.#socket.connect(); // the server closed it, which is not retried by itself
   }
 
+  _ring(incoming) {
+    if (!this.#ringtone) return null;
+    try { return this._media.ring(incoming); } catch { return null; } // a call without a sound is still a call
+  }
+
   _signal(callId, data) {
     // Signals lost while offline do not matter: reconnecting renegotiates.
     if (this.#socket.connected) this.#socket.emit('signal', { callId, data });
@@ -174,15 +212,16 @@ class OneCall extends Emitter {
   }
 
   /** Resolves when the other user starts ringing. */
-  async call(userId) {
-    const { callId } = await this._request('call', { to: userId });
-    const call = new Call(this, callId, userId, false);
+  async call(userId, { video = false } = {}) {
+    const { callId } = await this._request('call', { to: userId, video });
+    const call = new Call(this, callId, userId, false, video);
     this._calls.set(callId, call);
     return call;
   }
 
   /** Resolves once the server has saved the message. To retry safely, pass the same clientId again. */
   async sendMessage(userId, text, { clientId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}` } = {}) {
+    this.#lastTyping.delete(userId);
     return (await this._request('message', { to: userId, text, clientId })).message;
   }
 
@@ -194,6 +233,27 @@ class OneCall extends Emitter {
   /** Tells the other user you have read their messages. */
   async markRead(userId) { await this._request('read', { from: userId }); }
 
+  /** How many unread messages you have from each user, such as { ben: 2 }. */
+  async getUnread() { return (await this._request('unread', {})).unread; }
+
+  /** Call this on every key press. It only sends one signal every two seconds. */
+  sendTyping(userId) {
+    if (!this.#socket.connected || Date.now() - (this.#lastTyping.get(userId) ?? 0) < 2000) return;
+    this.#lastTyping.set(userId, Date.now());
+    this.#socket.emit('typing', { to: userId });
+  }
+
+  /**
+   * Says who is online now, such as { ben: true }, and sends 'presence' events when that changes.
+   * Each call replaces the list of users being watched.
+   */
+  async watchUsers(userIds) {
+    this.#watched = userIds;
+    const { online } = await this._request('watch', { users: userIds });
+    for (const [user, isOnline] of Object.entries(online)) this._emit('presence', { user, online: isOnline });
+    return online;
+  }
+
   async disconnect() {
     await Promise.all([...this._calls.values()].map((call) => call.end()));
     this._clear();
@@ -203,4 +263,4 @@ class OneCall extends Emitter {
 }
 
 /** authToken is a string, or a function returning a fresh token for each (re)connect. */
-export const createClient = (audio) => ({ connect: (options) => new OneCall(options, audio)._start() });
+export const createClient = (media) => ({ connect: (options) => new OneCall(options, media)._start() });

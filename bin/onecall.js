@@ -9,8 +9,11 @@ import { fileURLToPath } from 'node:url';
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
 // ONECALL_PACKAGE lets the tests install a local build.
 const PACKAGE = process.env.ONECALL_PACKAGE ?? `onecall-kit@github:Ibeneme/onecall#v${version}`;
-const WHY_MIC = 'Your microphone is used for voice calls.';
-const ANDROID = ['android.permission.RECORD_AUDIO', 'android.permission.MODIFY_AUDIO_SETTINGS'];
+const WHY = {
+  NSMicrophoneUsageDescription: 'Your microphone is used for calls.',
+  NSCameraUsageDescription: 'Your camera is used for video calls.',
+};
+const ANDROID = ['android.permission.CAMERA', 'android.permission.RECORD_AUDIO', 'android.permission.MODIFY_AUDIO_SETTINGS'];
 const HELP = `Usage:
   onecall init [--yes]                    Add calls to the project in this folder
   onecall new <server|web|expo> <folder>  Create a ready-to-run project
@@ -24,7 +27,7 @@ function editAppJson(text) {
   const json = JSON.parse(text);
   const expo = json.expo ?? json;
   const info = ((expo.ios ??= {}).infoPlist ??= {});
-  info.NSMicrophoneUsageDescription ??= WHY_MIC;
+  for (const [key, why] of Object.entries(WHY)) info[key] ??= why;
   expo.android ??= {};
   expo.android.permissions = [...new Set([...(expo.android.permissions ?? []), ...ANDROID])];
   return `${JSON.stringify(json, null, 2)}\n`;
@@ -33,8 +36,10 @@ function editManifest(text) {
   const lines = ANDROID.filter((p) => !text.includes(`"${p}"`)).map((p) => `\n    <uses-permission android:name="${p}" />`);
   return text.replace(/<manifest[^>]*>/, (tag) => tag + lines.join(''));
 }
-const editPlist = (text) => (text.includes('NSMicrophoneUsageDescription') ? text
-  : text.replace(/<\/dict>\s*<\/plist>\s*$/, `\t<key>NSMicrophoneUsageDescription</key>\n\t<string>${WHY_MIC}</string>\n</dict>\n</plist>\n`));
+function editPlist(text) {
+  const lines = Object.entries(WHY).filter(([key]) => !text.includes(key)).map(([key, why]) => `\t<key>${key}</key>\n\t<string>${why}</string>\n`);
+  return lines.length ? text.replace(/<\/dict>\s*<\/plist>\s*$/, `${lines.join('')}</dict>\n</plist>\n`) : text;
+}
 
 /** Works out every change without making any. `files` holds the new content of each file. */
 export function makePlan(dir) {
@@ -71,7 +76,7 @@ export function makePlan(dir) {
     create('OneCallScreen.native.jsx', join(src, 'OneCallScreen.jsx'));
     if (!deps.nativewind) addNativeWind(['babel.config.js', 'metro.config.js']);
     if (has('app.json')) edit('app.json', editAppJson);
-    else plan.notes.push('Add the microphone permissions to your app config. See docs/react-native.md.');
+    else plan.notes.push('Add the microphone and camera permissions to your app config. See docs/react-native.md.');
   } else if (deps['react-native']) {
     plan.type = 'React Native';
     plan.commands[0].push('react-native-webview');
@@ -173,7 +178,7 @@ async function doctor(dir, url = 'http://localhost:3001') {
   try {
     const plan = makePlan(dir);
     checks.push([existsSync(join(dir, 'node_modules', 'onecall-kit')), `onecall-kit is installed (${plan.type} project)`, 'Run: npx github:Ibeneme/onecall init']);
-    for (const f of plan.files) if (f.action === 'edit') checks.push([false, `Microphone permission in ${f.to}`, 'Run init again to add it.']);
+    for (const f of plan.files) if (f.action === 'edit') checks.push([false, `Microphone and camera permission in ${f.to}`, 'Run init again to add it.']);
     if (existsSync(join(dir, 'onecall.env')) && /^ONECALL_DEV_AUTH=1/m.test(readFileSync(join(dir, 'onecall.env'), 'utf8'))) {
       console.log('note  Test sign-in is on. Turn it off before real people use this server.');
     }
