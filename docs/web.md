@@ -7,7 +7,7 @@
 In your React project's folder:
 
 ```bash
-npx github:Ibeneme/onecall init
+npx onecall-kit init
 ```
 
 ### 2. Show the example screen

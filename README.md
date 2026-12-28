@@ -27,7 +27,7 @@ You need [Node.js](https://nodejs.org) 20.6 or newer. Check with `node --version
 **1. Create a server and start it.**
 
 ```bash
-npx github:Ibeneme/onecall new server my-server
+npx onecall-kit new server my-server
 cd my-server
 npm start
 ```
@@ -37,7 +37,7 @@ You should see `onecall is running on http://127.0.0.1:3001`. Leave this window 
 **2. Open a second terminal window. Create a web app and start it.**
 
 ```bash
-npx github:Ibeneme/onecall new web my-web
+npx onecall-kit new web my-web
 cd my-web
 npm start
 ```
@@ -48,14 +48,14 @@ Use headphones: two tabs on one computer can echo.
 
 **On a phone instead?** Follow the [React Native and Expo guide](docs/react-native.md).
 
-> The npm package named `onecall` is a different project. Always use `github:Ibeneme/onecall`. Inside your code, this package is called `onecall-kit`.
+> The package is called [`onecall-kit`](https://www.npmjs.com/package/onecall-kit). The npm package named `onecall` is a different project.
 
 ## Add it to your own app
 
 Open a terminal in your project's folder and run:
 
 ```bash
-npx github:Ibeneme/onecall init
+npx onecall-kit init
 ```
 
 It works out what kind of project you have, lists every change, and asks before making any. It never overwrites a file. Run it once in your app and once in your server project.
@@ -67,7 +67,7 @@ It works out what kind of project you have, lists every change, and asks before 
 | React Native | The same, with the permissions in the Android and iOS project files |
 | Node.js | `onecall-server.mjs` and `onecall.env.example` |
 
-If something is not working, run `npx github:Ibeneme/onecall doctor`.
+If something is not working, run `npx onecall-kit doctor`.
 
 ## How it works
 

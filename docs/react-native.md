@@ -9,7 +9,7 @@ You need [Node.js](https://nodejs.org), the **Expo Go** app on your phone, and y
 **1. Create the server.**
 
 ```bash
-npx github:Ibeneme/onecall new server my-server
+npx onecall-kit new server my-server
 ```
 
 **2. Let your phone reach it.** Open `my-server/onecall.env` and change `HOST=127.0.0.1` to:
@@ -30,7 +30,7 @@ npm start
 **4. In a second terminal window, create the app and start it.**
 
 ```bash
-npx github:Ibeneme/onecall new expo my-app
+npx onecall-kit new expo my-app
 cd my-app
 npm start
 ```
@@ -46,7 +46,7 @@ If it says it could not reach the server, open `App.js` and check `SERVER_URL`. 
 In your app's folder:
 
 ```bash
-npx github:Ibeneme/onecall init
+npx onecall-kit init
 ```
 
 Then show the example screen. The first line turns on the styling, so put it at the very top of your App file:

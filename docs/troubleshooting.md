@@ -3,7 +3,7 @@
 Start here. It checks your setup and tells you what to fix:
 
 ```bash
-npx github:Ibeneme/onecall doctor
+npx onecall-kit doctor
 ```
 
 If your server is somewhere else, add its address: `doctor https://api.example.com`.

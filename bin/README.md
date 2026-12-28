@@ -1,11 +1,11 @@
 # bin: the commands
 
-`onecall.js` is the program that runs when you type `npx github:Ibeneme/onecall`.
+`onecall.js` is the program that runs when you type `npx onecall-kit`.
 
 ## init
 
 ```bash
-npx github:Ibeneme/onecall init
+npx onecall-kit init
 ```
 
 Adds onecall to the project in the current folder.
@@ -20,9 +20,9 @@ Add `--yes` to skip the question. It is safe to run twice: existing files are ke
 ## new
 
 ```bash
-npx github:Ibeneme/onecall new server my-server
-npx github:Ibeneme/onecall new web my-web
-npx github:Ibeneme/onecall new expo my-app
+npx onecall-kit new server my-server
+npx onecall-kit new web my-web
+npx onecall-kit new expo my-app
 ```
 
 Creates a new folder with a project that is ready for `npm start`. It stops if the folder already exists.
@@ -30,8 +30,8 @@ Creates a new folder with a project that is ready for `npm start`. It stops if t
 ## doctor
 
 ```bash
-npx github:Ibeneme/onecall doctor
-npx github:Ibeneme/onecall doctor https://api.example.com
+npx onecall-kit doctor
+npx onecall-kit doctor https://api.example.com
 ```
 
 Checks your Node.js version, the installation, microphone and camera permissions, and whether the server answers. It changes nothing.

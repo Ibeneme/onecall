@@ -1,6 +1,6 @@
 {
   "name": "onecall-kit",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Voice calls, video calls and chat for React, React Native and Expo apps with a Node.js server. Built on Socket.IO and WebRTC.",
   "type": "module",
   "license": "MIT",

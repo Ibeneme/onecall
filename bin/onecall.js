@@ -8,16 +8,16 @@ import { fileURLToPath } from 'node:url';
 
 const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
 // ONECALL_PACKAGE lets the tests install a local build.
-const PACKAGE = process.env.ONECALL_PACKAGE ?? `onecall-kit@github:Ibeneme/onecall#v${version}`;
+const PACKAGE = process.env.ONECALL_PACKAGE ?? `onecall-kit@^${version}`;
 const WHY = {
   NSMicrophoneUsageDescription: 'Your microphone is used for calls.',
   NSCameraUsageDescription: 'Your camera is used for video calls.',
 };
 const ANDROID = ['android.permission.CAMERA', 'android.permission.RECORD_AUDIO', 'android.permission.MODIFY_AUDIO_SETTINGS'];
 const HELP = `Usage:
-  onecall init [--yes]                    Add calls to the project in this folder
-  onecall new <server|web|expo> <folder>  Create a ready-to-run project
-  onecall doctor [server url]             Find setup problems`;
+  onecall-kit init [--yes]                    Add calls to the project in this folder
+  onecall-kit new <server|web|expo> <folder>  Create a ready-to-run project
+  onecall-kit doctor [server url]             Find setup problems`;
 
 const template = (name) => readFileSync(new URL(`../templates/${name}`, import.meta.url), 'utf8');
 const lanAddress = () => Object.values(networkInterfaces()).flat()
@@ -177,7 +177,7 @@ async function doctor(dir, url = 'http://localhost:3001') {
   checks.push([major > 20 || (major === 20 && minor >= 6), `Node.js ${process.versions.node}`, 'Install Node.js 20.6 or newer.']);
   try {
     const plan = makePlan(dir);
-    checks.push([existsSync(join(dir, 'node_modules', 'onecall-kit')), `onecall-kit is installed (${plan.type} project)`, 'Run: npx github:Ibeneme/onecall init']);
+    checks.push([existsSync(join(dir, 'node_modules', 'onecall-kit')), `onecall-kit is installed (${plan.type} project)`, 'Run: npx onecall-kit init']);
     for (const f of plan.files) if (f.action === 'edit') checks.push([false, `Microphone and camera permission in ${f.to}`, 'Run init again to add it.']);
     if (existsSync(join(dir, 'onecall.env')) && /^ONECALL_DEV_AUTH=1/m.test(readFileSync(join(dir, 'onecall.env'), 'utf8'))) {
       console.log('note  Test sign-in is on. Turn it off before real people use this server.');
@@ -187,7 +187,7 @@ async function doctor(dir, url = 'http://localhost:3001') {
   }
   const running = await fetch(new URL('/onecall/?EIO=4&transport=polling', url), { signal: AbortSignal.timeout(5000) })
     .then(async (res) => res.ok && (await res.text()).startsWith('0{')).catch(() => false);
-  checks.push([running, `A onecall server answers at ${url}`, 'Start the server, or pass its address: onecall doctor http://...']);
+  checks.push([running, `A onecall server answers at ${url}`, 'Start the server, or pass its address: onecall-kit doctor http://...']);
   for (const [ok, name, fix] of checks) console.log(ok ? `ok    ${name}` : `FAIL  ${name}\n      ${fix}`);
   if (checks.some(([ok]) => !ok)) process.exitCode = 1;
 }
