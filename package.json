@@ -4,7 +4,10 @@
   "description": "Voice calls and chat for React, React Native and Expo apps with a Node.js server. Built on Socket.IO and WebRTC.",
   "type": "module",
   "license": "MIT",
-  "repository": "github:Ibeneme/onecall",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ibeneme/onecall.git"
+  },
   "engines": {
     "node": ">=20.6"
   },
@@ -40,7 +43,8 @@
     "test:e2e": "node --test test/e2e.test.js",
     "demo": "vite demo",
     "types": "tsc --noEmit --strict --module nodenext --target es2022 --types node test/types.ts",
-    "build": "node scripts/build-webview.js"
+    "build": "node scripts/build-webview.js",
+    "prepublishOnly": "npm run build && npm run types && npm test"
   },
   "peerDependencies": {
     "react": ">=18",
@@ -78,5 +82,8 @@
     "react",
     "react-native",
     "expo"
-  ]
+  ],
+  "homepage": "https://github.com/Ibeneme/onecall#readme",
+  "bugs": "https://github.com/Ibeneme/onecall/issues",
+  "author": "Ibeneme"
 }
