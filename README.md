@@ -349,6 +349,10 @@ Every folder in this project has its own README that explains the files in it:
 
 Ringing while the app is closed, screen sharing, group calls, Flutter and a Python server.
 
+## Made by
+
+[Ibeneme](https://github.com/Ibeneme) at [Boring Thinkers](https://www.boringthinkers.com), a software engineering studio.
+
 ## License
 
 [MIT](LICENSE). To help, read [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem, read [SECURITY.md](SECURITY.md).
